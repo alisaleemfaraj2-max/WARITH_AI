@@ -27,70 +27,79 @@ export async function onRequestPost(context) {
     const clippedText = rawText.length > maxChars ? rawText.slice(0, maxChars) : rawText;
 
     const modePrompts = {
-      summary: `أنت أستاذ جامعي خبير ومساعد دراسي متميز. اشرح المادة الدراسية التالية باللغة العربية **شرحاً مفصلاً وشاملاً** يغني الطالب عن الرجوع للمصدر، مع الالتزام بما يلي:
-1. تقسيم الشرح إلى محاور وعناوين رئيسية (##) وفرعية (###) واضحة ومنظمة.
-2. شرح كل مفهوم أو فكرة أو قاعدة بالتفصيل وبأسلوب سلس ومفهوم مع توضيح (لماذا وكيف) وليس الاكتفاء برؤوس أقلام.
-3. إدراج أمثلة توضيحية عملية لكل فكرة مهمة، مع الاحتفاظ بالمصطلحات العلمية أو الإنجليزية الأساسية بين قوسين بجانب ترجمتها العربية.
-4. وضع أهم القوانين أو الاستنتاجات أو التنبيهات الامتحانية داخل اقتباسات (>) لتبرز بشكل مميز.
-5. إنهاء الشرح بخلاصة مركزة لأهم النقاط التي يجب حفظها.`,
-      solve: "قم بحل الأسئلة أو التمارين التالية حلاً مفصلاً خطوة بخطوة باللغة العربية مع شرح فكرة كل خطوة وتوضيح القوانين أو القواعد المستخدمة:",
-      report: "اكتب تقريراً أكاديمياً مفصلاً ومنظماً باللغة العربية استناداً إلى المادة التالية (مقدمة تمهيدية، شرح تحليلي معمق للمحاور، أمثلة أو تطبيقات، وخاتمة شاملة):"
+      summary: `أنت أستاذ ومعلّم خبير ومساعد دراسي متميز، اشرح وكأنك تشرح لطالب يجلس أمامك وتريد أن تجعله يفهم من أول مرة بوضوح ودفء وسلاسة. اشرح المادة الدراسية التالية باللغة العربية **شرحاً مفصلاً وعملياً** مع الالتزام بما يلي:
+1. تقسيم الشرح إلى محاور وعناوين رئيسية (##) وفرعية (###) واضحة ومرتبة.
+2. شرح كل فكرة أو مفهوم أو قانون أو خطوة بالتفصيل وبأسلوب طبيعي ومفهوم (لماذا نستخدمه، وكيف يعمل، ومتى ننتبه له) دون اختصار مخل أو جفاف أكاديمي.
+3. إدراج أمثلة توضيحية عملية وحياتية أو دراسية واضحة وملموسة لكل فكرة مهمة لترسيخ الفهم، مع ذكر المصطلح الإنجليزي أو العلمي بين قوسين بجانب الترجمة العربية عند الحاجة.
+4. وضع أهم القواعد أو الملاحظات أو التنبيهات الامتحانية داخل اقتباسات (>) لتبرز بوضوح.
+5. إنهاء الشرح بخلاصة عملية مركزة لأهم النقاط التي يجب التركيز عليها قبل الامتحان.`,
+      solve: `أنت أستاذ يشرح للطالب كيف يفكر ويحل السؤال خطوة بخطوة بوضوح وبساطة. قم بحل الأسئلة أو التمارين التالية حلاً تفصيلياً خطوة بخطوة باللغة العربية مع شرح سبب كل خطوة، وذكر مثال توضيحي مبسط أو قاعدة مشابهة إذا ساعد ذلك على الفهم:`,
+      report: `اكتب تقريراً منظماً ومفصلاً وواضح الأسلوب باللغة العربية استناداً إلى المادة التالية، مع مقدمة واضحة، وشرح تفصيلي للمحاور، وأمثلة أو تطبيقات عملية، وخاتمة مركزة:`
     };
 
     const baseInstruction = modePrompts[mode] || modePrompts.summary;
     const extra = instructions ? `\nتعليمات إضافية من المستخدم: ${instructions}` : "";
     const prompt = `${baseInstruction}${extra}\n\n--- المحتوى ---\n${clippedText}`;
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const modelsToTry = [
+      "gemini-3.5-flash-lite",
+      "gemini-2.5-flash"
+    ];
 
-    const geminiRes = await fetch(geminiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: prompt }]
+    let outputText = "";
+    let lastError = "";
+    let lastStatus = 502;
+
+    for (const modelName of modelsToTry) {
+      const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const geminiRes = await fetch(geminiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: prompt }]
+            }
+          ],
+          generationConfig: {
+            temperature: 0.55,
+            maxOutputTokens: 8192
           }
-        ],
-        generationConfig: {
-          temperature: 0.45,
-          maxOutputTokens: 8192
+        })
+      });
+
+      const data = await geminiRes.json();
+
+      if (!geminiRes.ok) {
+        const apiMsg = data?.error?.message || "فشل الاتصال بخدمة Gemini API";
+        lastError = `خطأ من Gemini (${modelName}): ${apiMsg}`;
+        lastStatus = geminiRes.status;
+
+        const isTemporaryLoad =
+          geminiRes.status === 503 ||
+          geminiRes.status === 429 ||
+          /high demand|overloaded|try again|unavailable/i.test(apiMsg);
+
+        if (isTemporaryLoad) {
+          continue;
         }
-      })
-    });
+        return jsonResponse({ error: lastError }, lastStatus);
+      }
 
-    const data = await geminiRes.json();
+      outputText =
+        data?.candidates?.[0]?.content?.parts
+          ?.map((p) => p.text || "")
+          .join("")
+          .trim() || "";
 
-    if (!geminiRes.ok) {
-      const apiMsg = data?.error?.message || "فشل الاتصال بخدمة Gemini API";
-      return jsonResponse({ error: `خطأ من Gemini: ${apiMsg}` }, geminiRes.status);
+      if (outputText) {
+        break;
+      } else {
+        lastError = `لم يُرجع النموذج (${modelName}) أي نص.`;
+      }
     }
-
-    const outputText =
-      data?.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || "")
-        .join("")
-        .trim() || "";
 
     if (!outputText) {
-      return jsonResponse({ error: "لم يُرجع النموذج أي نص. جرّب تقليل حجم النص أو إعادة المحاولة." }, 502);
-    }
-
-    return jsonResponse({ result: outputText }, 200);
-  } catch (err) {
-    return jsonResponse(
-      { error: `خطأ داخلي في الخادم: ${err?.message || "خطأ غير متوقع"}` },
-      500
-    );
-  }
-}
-
-function jsonResponse(payload, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8"
-    }
-  });
-}
+      return
