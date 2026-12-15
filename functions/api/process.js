@@ -74,7 +74,7 @@ export async function onRequestPost(context) {
 
     const modelsToTry = [
       "gemini-3.5-flash-lite",
-      "gemini-2.5-flash"
+      "gemini-2.5-flash-lite"
     ];
 
     let outputText = "";
