@@ -1,0 +1,23 @@
+١) الرفع: ارفع المجلد بنفس ترتيبه (index.html و functions) بنفس طريقة رفعك السابقة.
+   إذا كنت ترفع بالسحب من لوحة Cloudflare فمجلد functions ما يشتغل، استعمل:
+   npx wrangler pages deploy .
+   أو اربط المشروع بـ GitHub.
+
+٢) المشاركة و"الحل غلط": Cloudflare > Storage & Databases > KV > سوِّ namespace.
+   بعدين مشروعك > Settings > Bindings > Add > KV، الاسم: DB ، وأعد النشر.
+
+٣) تسجيل الدخول: بـ Firebase سوِّ مشروع، فعّل Authentication (Email/Password) و Firestore،
+   ضيف دومين موقعك بـ Authorized domains، وانسخ الإعدادات مكان  const config = null  بآخر index.html
+
+٤) التدريسي: بـ Firestore سوِّ collection اسمها users، ومستند اسمه UID التدريسي، وبيه: role = teacher
+
+٥) قواعد Firestore:
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read: if request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}
