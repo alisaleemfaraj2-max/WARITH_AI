@@ -104,8 +104,8 @@ export async function onRequestPost(context) {
           ],
           generationConfig: {
             maxOutputTokens: 16384
-          },
-          tools: [{ code_execution: {} }]
+          }
+      
         })
       });
 
